@@ -9,7 +9,7 @@ import { currentPublication, openActiveEntry } from '../release/publication.mjs'
 const web = new URL('../web/', import.meta.url);
 const assets = new Set([
   'index.html', 'app.mjs', 'dom.mjs', 'cases.mjs', 'inspect.mjs',
-  'review.mjs', 'releases.mjs', 'packets.mjs', 'replay.mjs', 'theme.css'
+  'review.mjs', 'releases.mjs', 'packets.mjs', 'replay.mjs', 'legend.mjs', 'theme.css'
 ]);
 const contentTypes = {
   '.html': mediaTypes.page,
@@ -95,6 +95,9 @@ async function readApi(workspace, response, parts, query) {
     }
     if (operation === 'integrity' && parts.length === 4) {
       return result(response, workspace.verify(issue));
+    }
+    if (operation === 'legend' && parts.length === 4) {
+      return result(response, workspace.issueLegend(issue, query.get('entry') ?? undefined));
     }
     if (operation === 'compare' && parts.length === 5) {
       return result(response, workspace.difference(issue, number(entry, 'second')));

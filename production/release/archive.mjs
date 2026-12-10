@@ -2,6 +2,7 @@ import { digest, label } from '../evidence/contract.mjs';
 import { readDecisions, transaction } from '../review/journal.mjs';
 import { DecisionError } from '../review/decisions.mjs';
 import { planRelease } from './admission.mjs';
+import { legendVerdict } from '../parity/legend.mjs';
 
 export function activeNumber(db) {
   return db.prepare('SELECT number FROM active_issue WHERE singleton=1').get()?.number ?? null;
@@ -32,7 +33,8 @@ export function dispatch(db, caseId, pair, input) {
       recorded,
       entries: plan.entries,
       files: plan.files,
-      totalBytes: plan.totalBytes
+      totalBytes: plan.totalBytes,
+      legend: legendVerdict(pair.legend)
     };
     const result = db.prepare(
       'INSERT INTO issues(case_id,pair_id,recorded,body) VALUES(?,?,?,?)'

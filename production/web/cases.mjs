@@ -2,15 +2,23 @@ import { api, badge, button, bytes, copy, date, el, empty, facts, field, header,
 import { entryInspection } from './inspect.mjs';
 import { reviewPanel, batchPanel } from './review.mjs';
 import { replayPanel } from './replay.mjs';
+import { legendPanel } from './legend.mjs';
 
 function scenarioSelect(name, scenarios, selected) {
   return el('select', { name }, scenarios.map(id =>
-    el('option', { value: id, selected: id === selected }, copy[id])
+    el('option', { value: id, selected: id === selected }, copy[id] ?? id)
+  ));
+}
+
+function recipeSelect(recipes, selected) {
+  return el('select', { name: 'recipe' }, recipes.map(recipe =>
+    el('option', { value: recipe.id, selected: recipe.id === selected }, recipe.title)
   ));
 }
 
 export async function caseIndex(context) {
   const home = await context.read('home');
+  const recipeTitle = Object.fromEntries((home.recipes ?? []).map(recipe => [recipe.id, recipe.title]));
   const form = el('form', { className: 'create-case' },
     field('案卷名称', el('input', {
       name: 'name',
@@ -18,6 +26,7 @@ export async function caseIndex(context) {
       maxlength: 120,
       placeholder: '例如 冬季展览发布复核'
     })),
+    field('图例材料', recipeSelect(home.recipes ?? [{ id: 'museum', title: copy['recipe-museum'] }], 'museum')),
     field('参照构建', scenarioSelect('reference', home.scenarios, 'identical')),
     field('候选构建', scenarioSelect('candidate', home.scenarios, 'revision')),
     el('button', { className: 'button primary', type: 'submit' }, '生成并比对')
@@ -38,15 +47,16 @@ export async function caseIndex(context) {
   });
   const rows = home.cases.map(spec => [
     link(spec.name, '#cases/' + spec.id),
-    copy[spec.reference],
-    copy[spec.candidate],
+    recipeTitle[spec.recipe] ?? copy['recipe-' + (spec.recipe ?? 'museum')] ?? copy['recipe-museum'],
+    copy[spec.reference] ?? spec.reference,
+    copy[spec.candidate] ?? spec.candidate,
     date(spec.created)
   ]);
   return el('div', { className: 'flow' },
     header('取证案卷', '比对两次馆藏前端构建，从清单追到实际交付文件。'),
     panel('新建案卷', form),
     panel('已采集构建', rows.length
-      ? table(['案卷', '参照', '候选', '创建时间'], rows)
+      ? table(['案卷', '图例材料', '参照', '候选', '创建时间'], rows)
       : empty('生成第一对构建后，案卷会出现在这里。'))
   );
 }
@@ -106,7 +116,9 @@ export async function caseDesk(context) {
   return el('div', { className: 'flow' },
     link('← 取证案卷', '#cases', { className: 'breadcrumb' }),
     header(audit.spec.name,
-      copy[audit.spec.reference] + ' → ' + copy[audit.spec.candidate],
+      (copy['recipe-' + (audit.spec.recipe ?? 'museum')] ?? copy['recipe-museum']) +
+      '　·　' + (copy[audit.spec.reference] ?? audit.spec.reference) + ' → ' +
+      (copy[audit.spec.candidate] ?? audit.spec.candidate),
       button('重新采集', () => context.refresh())
     ),
     panel('双侧清点',
@@ -115,6 +127,7 @@ export async function caseDesk(context) {
         inventoryCard('候选构建', audit.candidate)
       )
     ),
+    legendPanel(audit),
     replayPanel(context, audit),
     panel('入口证据', entryCards(audit, chosen)),
     views,

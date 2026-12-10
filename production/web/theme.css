@@ -444,3 +444,70 @@ dialog::backdrop {
     width: calc(100% - 1rem);
   }
 }
+
+.legend-summary {
+  display: flex;
+  align-items: center;
+  gap: .7rem;
+  flex-wrap: wrap;
+  margin-bottom: .8rem;
+}
+
+.legend-order-line {
+  margin: .3rem 0 .7rem;
+  line-height: 1.8;
+}
+
+.legend-arrow {
+  color: var(--muted, #6b7268);
+  margin-inline: .15rem;
+}
+
+.legend-layers {
+  display: grid;
+  gap: .8rem;
+}
+
+.legend-layer {
+  border: 1px solid var(--line);
+  border-radius: .42rem;
+  padding: .7rem;
+  background: #fbf9f3;
+  display: grid;
+  gap: .45rem;
+  min-width: 0;
+}
+
+.legend-layer-head {
+  display: flex;
+  align-items: center;
+  gap: .55rem;
+  flex-wrap: wrap;
+}
+
+.legend-index {
+  font-size: .8rem;
+  color: #6b7268;
+  white-space: nowrap;
+}
+
+.legend-layer-path {
+  font-size: .85rem;
+  color: #4a554f;
+}
+
+.legend-value-before {
+  background: #fae4dc;
+  padding: .05rem .35rem;
+  border-radius: .3rem;
+}
+
+.legend-value-after {
+  background: #dbf4e7;
+  padding: .05rem .35rem;
+  border-radius: .3rem;
+}
+
+.legend-stack details table {
+  margin-top: .4rem;
+}

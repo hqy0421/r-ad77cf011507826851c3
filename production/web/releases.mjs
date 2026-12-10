@@ -1,5 +1,6 @@
 import { badge, button, bytes, copy, date, el, empty, facts, field, header, link, panel, stamp, table } from './dom.mjs';
 import { packetInspector, packetDownloadLink } from './packets.mjs';
+import { sealedLegendPanel } from './legend.mjs';
 
 function issueRows(rows) {
   return rows.map(row => [
@@ -135,6 +136,7 @@ export async function issueDesk(context) {
       ]),
       table(['入口', '准入状态', '对象', '独占体积', '共享体积', '发布页'], entries)
     ),
+    sealedLegendPanel(context, issue),
     fileList(issue),
     panel('放行所用决定', issue.decisions.length ? table(
       ['记录', '入口', '槽位', '复核人', '批准说明', '时间'],

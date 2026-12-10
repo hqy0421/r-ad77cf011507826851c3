@@ -75,6 +75,22 @@ export function uniqueTokens(input, field) {
   return ordered(seen);
 }
 
+// 引用边的顺序本身是证据：图层覆盖顺序等语义依赖声明先后，
+// 因此资产 refs 保留清单中的原始顺序，只做标识与去重校验。
+export function referenceTokens(input, field) {
+  const seen = new Set();
+  const result = [];
+  for (const item of list(input, field)) {
+    const id = token(item, field);
+    if (seen.has(id)) {
+      throw new ContractError('重复引用 ' + id, field);
+    }
+    seen.add(id);
+    result.push(id);
+  }
+  return result;
+}
+
 export function label(value, field, maximum = 120) {
   if (typeof value !== 'string' || !value.trim() || value.trim().length > maximum) {
     throw new ContractError('文字长度须在 1 至 ' + maximum + ' 之间', field);
@@ -112,7 +128,7 @@ export function normalizeManifest(raw) {
       sha256: item.sha256,
       size: item.size,
       kind: item.kind,
-      refs: uniqueTokens(item.refs, id + '.refs')
+      refs: referenceTokens(item.refs, id + '.refs')
     };
     assets.set(id, asset);
     paths.set(path, id);

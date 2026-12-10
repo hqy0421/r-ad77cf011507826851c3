@@ -14,13 +14,50 @@ function deltaFact(value) {
   return value.title + ' · ' + value.root;
 }
 
+// 图例复核项的参照/候选侧只展示生效键值与覆盖顺序，完整键差在对话框与图例面板。
+function legendEffectCell(value) {
+  if (!value) {
+    return '—';
+  }
+  const keys = Object.keys(value.effective ?? {});
+  return el('div', { className: 'stack' },
+    el('code', {}, value.path ?? 'data/legend.json'),
+    el('small', {}, keys + ' 个生效键'),
+    el('small', { className: 'muted' }, '覆盖顺序：' + ((value.order ?? []).join(' → ') || '—'))
+  );
+}
+
+function legendChangeSummary(delta) {
+  const changes = delta.legend?.keyChanges ?? [];
+  return el('div', { className: 'stack' },
+    el('span', {}, delta.titles.join('、')),
+    el('small', {}, changes.length
+      ? changes.map(change => change.key + '：' + (change.before ?? '无') + ' → ' + (change.after ?? '无')).join('；')
+      : '最终键值相同')
+  );
+}
+
 export function reviewPanel(context, card, status) {
   const dialog = el('dialog', {});
   const history = el('div', { className: 'flow' });
   function openDecision(delta, accepted) {
     const action = accepted ? 'withdraw' : 'approve';
+    const isLegend = delta.subject === 'legend';
+    const legendDetail = isLegend ? el('div', { className: 'flow' },
+      el('h3', {}, '图例生效键值差异'),
+      table(['键', '参照', '候选'], (delta.legend?.keyChanges ?? []).map(change => [
+        el('code', {}, change.key),
+        change.before ?? '（无）',
+        change.after ?? '（无）'
+      ])),
+      el('p', { className: 'muted' },
+        '参照顺序：' + ((delta.legend?.orderBefore ?? []).join(' → ') || '—') +
+        '；候选顺序：' + ((delta.legend?.orderAfter ?? []).join(' → ') || '—'))
+    ) : null;
     const form = el('form', { className: 'flow' },
-      el('h2', {}, (accepted ? '撤回批准 · ' : '批准差异 · ') + delta.slot),
+      el('h2', {}, (accepted ? '撤回批准 · ' : '批准差异 · ') +
+        (isLegend ? '图例生效内容（' + (delta.legend?.keyChanges?.length ?? 0) + ' 键变化）' : delta.slot)),
+      legendDetail,
       field('复核人', el('input', { name: 'reviewer', maxlength: 64, required: true })),
       field('说明', el('textarea', { name: 'note', maxlength: 360, required: true, rows: 3 })),
       el('div', { className: 'actions' },
@@ -54,15 +91,32 @@ export function reviewPanel(context, card, status) {
   }
   const rows = card.deltas.map(delta => {
     const item = status.changes.find(change => change.deltaId === delta.id);
+    const changeCell = delta.subject === 'legend' ? legendChangeSummary(delta) : delta.titles.join('、');
+    const fromCell = delta.subject === 'legend' ? legendEffectCell(delta.from) : deltaFact(delta.from);
+    const toCell = delta.subject === 'legend' ? legendEffectCell(delta.to) : deltaFact(delta.to);
+    let decisionCell;
+    let actionCell;
+    if (item?.subsumed) {
+      // 逐槽位的物理差异已被图例生效变更吸收，统一随图例复核项批准。
+      decisionCell = el('span', { className: 'badge badge-ready' }, '并入图例变更');
+      actionCell = el('span', { className: 'muted' }, '随图例项复核');
+    } else if (item?.reconciled) {
+      // 重切层次但最终键值相同：语义核对已放行，不再要求逐项批准。
+      decisionCell = el('span', { className: 'badge badge-ready' }, '等价已核对');
+      actionCell = el('span', { className: 'muted' }, '重切等价放行');
+    } else {
+      decisionCell = item.decision ? badge(item.decision.state) : badge('review');
+      actionCell = button(item.accepted ? '撤回' : '批准', () => openDecision(delta, item.accepted), {
+        disabled: !item.accepted && Boolean(card.faults.length)
+      });
+    }
     return [
       delta.slot,
-      delta.titles.join('、'),
-      deltaFact(delta.from),
-      deltaFact(delta.to),
-      item.decision ? badge(item.decision.state) : badge('review'),
-      button(item.accepted ? '撤回' : '批准', () => openDecision(delta, item.accepted), {
-        disabled: !item.accepted && Boolean(card.faults.length)
-      })
+      changeCell,
+      fromCell,
+      toCell,
+      decisionCell,
+      actionCell
     ];
   });
   const showHistory = button('读取复核历史', () => context.perform(async () => {

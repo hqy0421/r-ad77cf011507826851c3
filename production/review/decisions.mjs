@@ -71,10 +71,15 @@ export function reviewStatus(card, rows) {
   for (const delta of card.deltas) {
     const decision = matches.get(delta.id) ?? null;
     const accepted = decision?.state === 'approved';
-    changes.push({ deltaId: delta.id, decision, accepted });
+    // 图例等价重切的物理差异已被语义核对放行；被图例生效变更吸收的
+    // 逐槽位差异随同一个图例复核项处理，都不再单独构成待批阻断。
+    const reconciled = delta.legendReconciled === true;
+    const subsumed = typeof delta.legendSubsumed === 'string';
+    const blocking = !reconciled && !subsumed;
+    changes.push({ deltaId: delta.id, decision, accepted, reconciled, subsumed, blocking });
     if (accepted) {
       approved.push(delta.id);
-    } else {
+    } else if (blocking) {
       pending.push(delta.id);
     }
   }

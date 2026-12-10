@@ -7,6 +7,7 @@ const target = await mkdtemp(resolve(root, 'build-'));
 const sample = await createCase(target, {
   name: '馆藏发布样本',
   reference: 'identical',
-  candidate: process.argv[3] ?? 'revision'
+  candidate: process.argv[3] ?? 'revision',
+  recipe: process.argv[4] ?? 'museum'
 });
 console.log(JSON.stringify({ directory: resolve(target, 'cases', sample.id), ...sample }, null, 2));

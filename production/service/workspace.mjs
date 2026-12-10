@@ -13,8 +13,20 @@ import { openJournal, readDecisions, reviewHistory, summarizeReviews, writeDecis
 import { activeNumber, dispatch, history, archivedFile, compareIssues } from '../release/archive.mjs';
 import { planRelease } from '../release/admission.mjs';
 import { inspectReceipt, verifyArchive } from '../release/receipt.mjs';
+import { sealedLegend } from '../release/legend-seal.mjs';
 
-const recipeFile = fileURLToPath(new URL('../../samples/museum.json', import.meta.url));
+const recipeProfiles = Object.freeze({
+  museum: { file: fileURLToPath(new URL('../../samples/museum.json', import.meta.url)), title: '单份底稿图例（馆藏样本）' },
+  'legend-layers': { file: fileURLToPath(new URL('../../samples/museum-legend.json', import.meta.url)), title: '底稿＋展区覆盖层图例' }
+});
+
+export function recipeFileFor(profile) {
+  return recipeProfiles[profile ?? 'museum']?.file ?? recipeProfiles.museum.file;
+}
+
+export function recipeChoices() {
+  return Object.entries(recipeProfiles).map(([id, profile]) => ({ id, title: profile.title }));
+}
 
 export async function createCase(root, input) {
   const name = label(input.name, 'name');
@@ -23,11 +35,13 @@ export async function createCase(root, input) {
   if (!scenarios.includes(reference) || !scenarios.includes(candidate)) {
     throw new ContractError('构建配方不存在');
   }
+  const recipe = Object.hasOwn(recipeProfiles, input.recipe ?? 'museum') ? input.recipe : 'museum';
+  const recipeFile = recipeFileFor(recipe);
   const id = 'folio-' + randomUUID();
   const cases = join(root, 'cases');
   await mkdir(cases, { recursive: true });
   const stage = await mkdtemp(join(cases, '.new-'));
-  const spec = { id, name, reference, candidate, created: new Date().toISOString() };
+  const spec = { id, name, reference, candidate, recipe, created: new Date().toISOString() };
   try {
     await compileBuild(join(stage, 'reference'), recipeFile, reference);
     await compileBuild(join(stage, 'candidate'), recipeFile, candidate);
@@ -90,6 +104,7 @@ export class Workspace {
     return {
       cases: await listCases(this.root),
       scenarios,
+      recipes: recipeChoices(),
       active: activeNumber(this.db),
       recent: history(this.db, 8, Number.MAX_SAFE_INTEGER)
     };
@@ -112,7 +127,7 @@ export class Workspace {
   async replay(id) {
     const { spec, pair } = await loadPair(this.root, id);
     return replayPair(this.root, spec, pair,
-      (directory, scenario) => compileBuild(directory, recipeFile, scenario));
+      (directory, scenario) => compileBuild(directory, recipeFileFor(spec.recipe), scenario));
   }
 
   async graph(id, entry) {
@@ -196,6 +211,10 @@ export class Workspace {
 
   asset(number, path) {
     return archivedFile(this.db, number, path);
+  }
+
+  issueLegend(number, entry) {
+    return sealedLegend(this.db, number, entry);
   }
 
   difference(first, second) {
